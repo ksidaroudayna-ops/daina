@@ -1,56 +1,66 @@
-# Task Manager — Spring Boot + MariaDB + Angular (Ubuntu)
 
-Projet simple : liste de tâches (ajouter, cocher, supprimer).
+# Task Manager — Angular + Spring Boot + MariaDB
+
+Application simple de gestion de tâches (ajouter, cocher, supprimer),
+conteneurisée avec Docker et supervisée avec Prometheus et Grafana.
+
+## Stack
+
+- Frontend : Angular (nginx), port 4200
+- Backend : Spring Boot, port 8082 (8080 dans le conteneur)
+- Base de données : MariaDB 11
+- Monitoring : Prometheus (9090) + Grafana (3000)
+- CI/CD : GitHub Actions + Jenkins (8090)
+
+## Structure
 
 ```
-task-manager/
-├── backend/            Spring Boot (port 8080)
-├── database/init.sql   Création base + user + table MariaDB
-├── frontend-overlay/   Fichiers Angular (copiés dans frontend/ par install.sh)
-├── install.sh          Installation complète sur Ubuntu
-└── run.sh              Lancement de tout
+.
+├── backend/                 Spring Boot
+├── frontend/                Angular + nginx
+├── database/init.sql        Création base + utilisateur + table
+├── prometheus/              Configuration Prometheus
+├── grafana/                 Configuration Grafana
+├── jenkins/                 Service Jenkins
+├── Jenkinsfile              Pipeline CI/CD
+├── docker-compose.yml
+├── docker-compose.override.yml
+└── .github/workflows/       GitHub Actions
 ```
 
-## Démarrage rapide (Ubuntu)
+## Démarrage rapide
+
+Prérequis : Docker et Docker Compose.
 
 ```bash
-cd task-manager
-bash install.sh     # une seule fois (demande le mot de passe sudo)
-bash run.sh         # lance backend + frontend
+git clone https://github.com/ksidaroudayna-ops/daina.git
+cd daina
+git checkout develop
+docker compose up -d --build
 ```
 
-Puis ouvre http://localhost:4200
+## Accès
 
-Identifiants de la base : base `tasksdb`, user `taskuser`, mot de passe `taskpass`
-(modifiables dans `database/init.sql` et `backend/src/main/resources/application.properties`).
+| Service     | URL                                 |
+|-------------|-------------------------------------|
+| Application | http://localhost:4200               |
+| API         | http://localhost:8082/api/tasks     |
+| Prometheus  | http://localhost:9090               |
+| Grafana     | http://localhost:3000 (admin/admin) |
+| Jenkins     | http://localhost:8090               |
 
-## Si `bash install.sh` donne une erreur `\r`
-
-Les fichiers ont des fins de ligne Windows. Corrige avec :
+## Tester le backend
 
 ```bash
-sed -i 's/\r$//' *.sh database/init.sql
+curl http://localhost:8082/api/tasks
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"title":"Test","done":false}' http://localhost:8082/api/tasks
 ```
 
-## Vérifier la base de données
+## Monitoring
 
-```bash
-mysql -u taskuser -ptaskpass tasksdb -e "SELECT * FROM task;"
-```
+Le backend expose ses métriques sur `/actuator/prometheus`.
+Prometheus les collecte, Grafana les affiche
+(datasource `http://prometheus:9090`).
 
-## Tester le backend seul
 
-```bash
-curl http://localhost:8080/api/tasks
-curl -X POST -H "Content-Type: application/json" -d '{"title":"Test","done":false}' http://localhost:8080/api/tasks
-```
-
-## Problèmes fréquents
-
-| Problème | Solution |
-|---|---|
-| `Access denied for user 'taskuser'` | Relance `sudo mysql < database/init.sql` |
-| `Communications link failure` | `sudo systemctl start mariadb` |
-| Page Angular affiche "Impossible de joindre le backend" | Le backend n'est pas lancé (port 8080) |
-| Port 8080 ou 4200 déjà utilisé | `sudo lsof -i :8080` puis `kill <PID>` |
-# daina
